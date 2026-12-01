@@ -34,6 +34,25 @@ export class AppService {
         }
     }
 
+    /**
+     * Clears the app's data and cache (Android: pm clear through Appium's mobile: clearApp), then opens it again.
+     * The app starts as freshly installed: welcome screen, no remembered user, logged out.
+     */
+    async clearDataAndRelaunch(): Promise<void> {
+        this.logger.info('Clearing the app data and cache, then relaunching');
+        try {
+            if (driver.isIOS) throw new Error('Clearing the app data is not available on iOS: reinstall the app');
+            await driver.terminateApp(this.appId());
+            await driver.execute('mobile: clearApp', { appId: this.appId() });
+            this.logger.info('App data and cache cleared');
+            await driver.activateApp(this.appId());
+            this.logger.info('App relaunched after clearing its data');
+        } catch (error) {
+            this.logger.error(`Clearing the app data and relaunching failed: ${describeError(error)}`);
+            throw error;
+        }
+    }
+
     /** Stops the app. */
     async terminate(): Promise<void> {
         this.logger.info('Terminating the app');

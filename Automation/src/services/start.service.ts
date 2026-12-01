@@ -21,6 +21,7 @@ import {
 } from '../pages';
 import { expectTrue } from '../assertions/mobile.assertions';
 import { BlockedError } from '../reporting/BlockedError';
+import { writeStuckAppBugDraft } from '../reporting/BugDraft';
 import { describeError, logger } from '../utils/Logger';
 import { appService } from './app.service';
 
@@ -257,6 +258,30 @@ export class StartService {
             return screen;
         } catch (error) {
             this.logger.error(`Relaunch to a start screen failed: ${describeError(error)}`);
+            if (!/no start screen was shown/.test(describeError(error))) throw error;
+            return this.recoverFromStuckScreen(describeError(error));
+        }
+    }
+
+    /**
+     * The app stays on a screen that is not a known start screen even after a relaunch: write a bug draft (screenshot,
+     * redacted page source, jira_bugs.py spec), clear the app's data and cache, relaunch, and wait for a start screen once
+     * more. If the app is still stuck, the error is thrown and the test fails.
+     */
+    async recoverFromStuckScreen(reason: string): Promise<StartScreen> {
+        this.logger.warn('The app is stuck on an unknown screen: writing a bug draft, then clearing the app data and cache');
+        try {
+            const draft = await writeStuckAppBugDraft(
+                reason,
+                'The automation cleared the app data and cache (pm clear) and relaunched the app to continue the run.',
+            );
+            if (draft) this.logger.warn(`Bug draft for the stuck screen: ${draft}`);
+            await appService.clearDataAndRelaunch();
+            const screen = await this.waitForStartScreen();
+            this.logger.info(`Recovered after clearing the app data; start screen: ${screen}`);
+            return screen;
+        } catch (error) {
+            this.logger.error(`Recovery from the stuck screen failed: ${describeError(error)}`);
             throw error;
         }
     }
