@@ -21,3 +21,11 @@
 | privacyPolicyLink | common | byLabel | `Privacy Policy |` | default.xml: View [184,1482][346,1506] | Yes |
 | termsLink | common | byLabel | `Terms of service |` | default.xml: View [360,1482][554,1506] | Yes |
 | aboutLink | common | byLabel | `About` | default.xml: View [568,1482][634,1506] | Yes |
+
+## Page redesign seen on 2026-12-01 (tabs-2026-12-01.xml / .png)
+
+The Geojit page now opens on a **Reset Password** tab, with **Unlock Account** and **Find My ID** tabs beside it, and a
+**captcha** above a single "Reset Password" button. The "Unlock A/C" button (`unlockButton`) is no longer on the first view,
+so TC_US005_015 and TC_US005_022 (which expect Unlock A/C and Reset Password side by side) fail until the test cases are
+updated to the new design. The ids `username`, `panNumber`, `emailRb`, `mobileRb`, `emailID` and `resetPassword` are unchanged.
+The footer (FAQ / Privacy Policy / Terms of service / About) is now below the fold; `verifyFooterLinks` scrolls to it first.

@@ -5,6 +5,7 @@ import { WEB_PAGE_WAIT } from '../../constants/timeouts';
 import { describeError } from '../../utils/Logger';
 import { expectTrue } from '../../assertions/mobile.assertions';
 import { appService } from '../../services/app.service';
+import { GestureUtils } from '../../utils/GestureUtils';
 import { BasePage, type ElementLocator } from './BasePage';
 
 export class ForgotPasswordPage extends BasePage {
@@ -61,6 +62,11 @@ export class ForgotPasswordPage extends BasePage {
         }
     }
 
+    /** True when the page title is shown within the given time; never throws. */
+    async isOpenWithin(ms: number): Promise<boolean> {
+        return this.isDisplayedWithin(this.pageTitle, ms, 'the Forgot Password page title');
+    }
+
     /** The page is open in the app (in-app browser): title shown inside the app's window with its Back button. */
     async verifyOpenInApp(): Promise<void> {
         this.logger.info('Verifying the Online Activation / Forgot Password page is open in the app');
@@ -101,6 +107,8 @@ export class ForgotPasswordPage extends BasePage {
         this.logger.info('Verifying the Forgot Password page footer');
         try {
             await this.expectDisplayed(this.pageTitle, 'the page title', WEB_PAGE_WAIT);
+            // The footer sits below the form; on smaller screens (and since the captcha was added) it is off-screen.
+            await this.scrollToFooter();
             await this.expectDisplayed(this.notRegisteredText, 'the "Not registered yet?" text');
             await this.expectDisplayed(this.openAnAccountLink, 'the "Open an Account" link');
             await this.expectDisplayed(this.faqLink, 'the FAQ link');
@@ -110,6 +118,20 @@ export class ForgotPasswordPage extends BasePage {
             this.logger.info('Footer verified');
         } catch (error) {
             this.logger.error(`Footer verification failed: ${describeError(error)}`);
+            throw error;
+        }
+    }
+
+    /** Swipes the web page up until the "Open an Account" footer link is shown (at most 4 swipes). */
+    async scrollToFooter(): Promise<void> {
+        this.logger.info('Scrolling to the page footer');
+        try {
+            for (let i = 0; i < 4 && !(await this.isDisplayedWithin(this.aboutLink, 1000, 'the About link')); i++) {
+                await GestureUtils.swipeUp();
+            }
+            this.logger.info('Footer scrolled into view');
+        } catch (error) {
+            this.logger.error(`Scrolling to the footer failed: ${describeError(error)}`);
             throw error;
         }
     }

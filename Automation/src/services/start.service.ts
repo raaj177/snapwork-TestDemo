@@ -380,6 +380,14 @@ export class StartService {
         try {
             await this.openCustomerIdLogin();
             await this.loginPage.tapForgotIdOrPassword();
+            // Straight after a relaunch the app can ignore the tap (nothing opens and the login screen stays as it was).
+            // The link is only a navigation link, so it is tapped again; nothing is typed or submitted.
+            for (let extra = 1; extra <= 2; extra++) {
+                if (await this.forgotPasswordPage.isOpenWithin(10000)) break;
+                if (!(await this.loginPage.isForgotLinkShown())) break;
+                this.logger.warn(`The Forgot Password page did not open; the tap was ignored. Tapping again (${extra}/2)`);
+                await this.loginPage.tapForgotIdOrPassword();
+            }
             await this.forgotPasswordPage.verifyOpenInApp();
             this.logger.info('Forgot Password page open');
         } catch (error) {

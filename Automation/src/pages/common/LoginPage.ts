@@ -153,6 +153,11 @@ export abstract class LoginPage extends BasePage {
         }
     }
 
+    /** True while the login screen with its "Forgot ID or Password?" link is still shown; never throws. */
+    async isForgotLinkShown(): Promise<boolean> {
+        return this.isDisplayedWithin(this.forgotIdOrPasswordLink, 1000, 'the "Forgot ID or Password?" link');
+    }
+
     // ---- flow methods ----
 
     /**

@@ -31,6 +31,26 @@ export class GestureUtils {
         }
     }
 
+    /** One upward swipe over the middle of the screen (scrolls content such as an in-app web page down). */
+    static async swipeUp(): Promise<void> {
+        log.info('Swiping up');
+        try {
+            const { width, height } = await driver.getWindowSize();
+            await driver.execute('mobile: swipeGesture', {
+                left: Math.round(width * 0.1),
+                top: Math.round(height * 0.3),
+                width: Math.round(width * 0.8),
+                height: Math.round(height * 0.5),
+                direction: 'up',
+                percent: 0.6,
+            });
+            log.info('Swiped up');
+        } catch (error) {
+            log.error(`Failed to swipe up: ${describeError(error)}`);
+            throw error;
+        }
+    }
+
     /** Hides the soft keyboard when it is shown. */
     static async hideKeyboard(): Promise<void> {
         log.info('Hiding the keyboard');
