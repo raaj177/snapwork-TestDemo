@@ -34,6 +34,9 @@ export abstract class LoginPage extends BasePage {
     readonly signUpNowLink: ElementLocator;
     /** Bottom sheet the back end returns when it cannot log in ("Login Failed" + "Something went wrong..."). */
     readonly loginFailedSheet: ElementLocator;
+    /** First-launch welcome screen (carousel, "Open An Account", "Login"): evidence/android/Welcome/first-launch.xml. */
+    readonly welcomeOpenAccountButton: ElementLocator;
+    readonly welcomeLoginButton: ElementLocator;
     /** "OTP" label of the failed-attempt recovery view (shown after 3 failed logins; the account locks at 5). */
     readonly otpLabel: ElementLocator;
     // Platform-specific (TalkBack tab wording, EditText class): assigned in src/pages/android|ios/LoginPage.ts
@@ -61,6 +64,8 @@ export abstract class LoginPage extends BasePage {
         this.noAccountText = this.byLabel("Don't have an account?");
         this.signUpNowLink = this.byRole('button', 'Sign up now');
         this.otpLabel = this.byLabel('OTP');
+        this.welcomeOpenAccountButton = this.byRole('button', 'Open An Account');
+        this.welcomeLoginButton = this.byRole('button', 'Login');
         this.loginFailedSheet = this.byXPath('//*[contains(@content-desc, "Login Failed") or contains(@text, "Login Failed")]');
     }
 
@@ -570,6 +575,21 @@ export abstract class LoginPage extends BasePage {
             this.logger.info('Password field cleared');
         } catch (error) {
             this.logger.error(`Failed to clear the Password field: ${describeError(error)}`);
+            throw error;
+        }
+    }
+
+    /** On the first-launch welcome screen (shown after a fresh install), taps Login; returns whether it was shown. */
+    async leaveWelcomeScreenIfShown(): Promise<boolean> {
+        this.logger.debug('Checking for the first-launch welcome screen');
+        try {
+            if (!(await this.isDisplayedWithin(this.welcomeOpenAccountButton, 1, 'the welcome screen'))) return false;
+            this.logger.info('First-launch welcome screen shown: tapping Login');
+            await this.tap(this.welcomeLoginButton, 'the Login button on the welcome screen');
+            this.logger.info('Login tapped on the welcome screen');
+            return true;
+        } catch (error) {
+            this.logger.error(`Leaving the welcome screen failed: ${describeError(error)}`);
             throw error;
         }
     }

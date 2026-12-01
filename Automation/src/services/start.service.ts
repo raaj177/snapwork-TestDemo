@@ -62,7 +62,9 @@ export class StartService {
 
     /** Polls (one lookup per screen per round) until one of the start screens is shown. */
     async waitForStartScreen(timeout: number = TIMEOUTS.appLaunch): Promise<StartScreen> {
-        this.logger.info('Waiting for a start screen (login, returning login, Dashboard or KYC prompt)');
+        this.logger.info(
+            'Waiting for a start screen (login, returning login, Dashboard or KYC prompt; the first-launch welcome screen is passed with Login)',
+        );
         try {
             let found: StartScreen | undefined;
             await driver.waitUntil(
@@ -75,6 +77,8 @@ export class StartService {
                         found = 'returning';
                     else if (await this.dashboardPage.isDisplayedWithin(this.dashboardPage.moreTab, 1, 'the Dashboard tab bar'))
                         found = 'dashboard';
+                    // A fresh install opens on the welcome screen: tap Login and keep polling for the login screen.
+                    else await this.loginPage.leaveWelcomeScreenIfShown();
                     return found !== undefined;
                 },
                 { timeout, interval: TIMEOUTS.pollInterval, timeoutMsg: `no start screen was shown within ${timeout / 1000} s` },
