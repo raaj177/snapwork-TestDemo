@@ -78,7 +78,10 @@ export class StartService {
                     else if (await this.dashboardPage.isDisplayedWithin(this.dashboardPage.moreTab, 1, 'the Dashboard tab bar'))
                         found = 'dashboard';
                     // A fresh install opens on the welcome screen: tap Login and keep polling for the login screen.
-                    else await this.loginPage.leaveWelcomeScreenIfShown();
+                    else if (!(await this.loginPage.leaveWelcomeScreenIfShown()))
+                        // An unfinished 2FA login reopens on the 2FA screen: its Logout button returns straight to the
+                        // returning-user login screen (no confirmation; seen on UAT 1.6.0-uat).
+                        await this.loginPage.leaveTwoFactorScreenIfShown();
                     return found !== undefined;
                 },
                 { timeout, interval: TIMEOUTS.pollInterval, timeoutMsg: `no start screen was shown within ${timeout / 1000} s` },

@@ -37,6 +37,8 @@ export abstract class LoginPage extends BasePage {
     /** First-launch welcome screen (carousel, "Open An Account", "Login"): evidence/android/Welcome/first-launch.xml. */
     readonly welcomeOpenAccountButton: ElementLocator;
     readonly welcomeLoginButton: ElementLocator;
+    readonly twoFactorOtpOption: ElementLocator;
+    readonly twoFactorLogoutButton: ElementLocator;
     /** "OTP" label of the failed-attempt recovery view (shown after 3 failed logins; the account locks at 5). */
     readonly otpLabel: ElementLocator;
     // Platform-specific (TalkBack tab wording, EditText class): assigned in src/pages/android|ios/LoginPage.ts
@@ -66,6 +68,10 @@ export abstract class LoginPage extends BasePage {
         this.otpLabel = this.byLabel('OTP');
         this.welcomeOpenAccountButton = this.byRole('button', 'Open An Account');
         this.welcomeLoginButton = this.byRole('button', 'Login');
+        // 2FA screen after a login that was not finished (evidence/android/TwoFactor/after-login-16s.xml, not committed:
+        // it shows account data). "Log in with OTP" is an ImageView whose label also holds "Enter the 6 digit OTP".
+        this.twoFactorOtpOption = this.byXPath('//*[starts-with(@content-desc, "Log in with OTP")]');
+        this.twoFactorLogoutButton = this.byRole('button', 'Logout');
         this.loginFailedSheet = this.byXPath('//*[contains(@content-desc, "Login Failed") or contains(@text, "Login Failed")]');
     }
 
@@ -595,6 +601,24 @@ export abstract class LoginPage extends BasePage {
             return true;
         } catch (error) {
             this.logger.error(`Leaving the welcome screen failed: ${describeError(error)}`);
+            throw error;
+        }
+    }
+
+    /**
+     * On the 2FA screen of a login that was never finished (the app reopens on it), taps its Logout button so the run
+     * starts from the login screen; returns whether it was shown. No OTP is requested and nothing is submitted.
+     */
+    async leaveTwoFactorScreenIfShown(): Promise<boolean> {
+        this.logger.debug('Checking for an unfinished 2FA screen');
+        try {
+            if (!(await this.isDisplayedWithin(this.twoFactorOtpOption, 1, 'the 2FA screen'))) return false;
+            this.logger.info('2FA screen of an unfinished login shown: leaving it with Logout');
+            await this.tap(this.twoFactorLogoutButton, 'the Logout button on the 2FA screen');
+            this.logger.info('Logout tapped on the 2FA screen');
+            return true;
+        } catch (error) {
+            this.logger.error(`Leaving the 2FA screen failed: ${describeError(error)}`);
             throw error;
         }
     }
