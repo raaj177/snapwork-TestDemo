@@ -1,5 +1,6 @@
-// Android preflight for npm run smoke / regression (workbook-commands.md section 3). Read-only: never installs,
-// wakes, unlocks, clears or kills anything. adb is injected so the device-free tests can use a fake runner.
+// Android preflight for npm run smoke / regression (workbook-commands.md section 3). Never installs, wakes, unlocks,
+// clears or kills anything; the only action is opening the installed app from its launcher icon when it is not in the
+// foreground (each run closes the app when it finishes). adb is injected so the device-free tests can use a fake runner.
 import fs from 'node:fs';
 import net from 'node:net';
 import { spawnSync } from 'node:child_process';
@@ -118,7 +119,7 @@ export function realAdb(args) {
 }
 
 /** Runs every Android check; returns facts for run.json. Throws PreflightError (exit 3) on the first failure. */
-export async function androidPreflight({ adb = realAdb, settings, ports }) {
+export async function androidPreflight({ adb = realAdb, settings, ports, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
     plog.info('Running the Android preflight');
     try {
         const facts = { lines: [] };
@@ -142,10 +143,21 @@ export async function androidPreflight({ adb = realAdb, settings, ports }) {
         const win = sh('dumpsys', 'window');
         if (/mDreamingLockscreen=true|isKeyguardShowing=true|mShowingLockscreen=true|KeyguardShowing=true/i.test(win))
             throw new PreflightError('The device is locked: wake and unlock the device.');
-        const act = sh('dumpsys', 'activity', 'activities');
-        const resumed = /(?:mResumedActivity|topResumedActivity|ResumedActivity)[^\n]*\{[^}]*\s(\S+)\/(\S+)/.exec(act);
-        if (!resumed || resumed[1] !== settings.appPackage)
-            throw new PreflightError('The app is not in the foreground: open the app at its start screen.');
+        const resumedActivity = () =>
+            /(?:mResumedActivity|topResumedActivity|ResumedActivity)[^\n]*\{[^}]*\s(\S+)\/(\S+)/.exec(sh('dumpsys', 'activity', 'activities'));
+        let resumed = resumedActivity();
+        if (!resumed || resumed[1] !== settings.appPackage) {
+            // The previous run closes the app when it finishes: open it from its launcher icon and wait for it.
+            plog.info(`The app is not in the foreground: opening ${settings.appPackage}`);
+            sh('monkey', '-p', settings.appPackage, '-c', 'android.intent.category.LAUNCHER', '1');
+            for (let i = 0; i < 8 && (!resumed || resumed[1] !== settings.appPackage); i++) {
+                await wait(2000);
+                resumed = resumedActivity();
+            }
+            if (!resumed || resumed[1] !== settings.appPackage)
+                throw new PreflightError('The app is not in the foreground and could not be opened: open the app at its start screen.');
+            facts.lines.push('App        : opened by the preflight (it was not in the foreground)');
+        }
         if (settings.startActivity && !resumed[2].endsWith(settings.startActivity.replace(/^.*\./, '')))
             throw new PreflightError(`The app is not at ${settings.startActivity}: open the app at its start screen.`);
         facts.lines.push(`App        : ${settings.appPackage} ${facts.appVersion} in foreground`);

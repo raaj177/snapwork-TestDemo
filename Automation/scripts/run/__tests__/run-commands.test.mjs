@@ -197,9 +197,25 @@ test('preflight: an occupied port is rejected and no process is killed', async (
     await assert.rejects(() => androidPreflight({ adb: fakeAdb({ asleep: true }), settings, ports: [] }), /asleep/);
     await assert.rejects(() => androidPreflight({ adb: fakeAdb({ locked: true }), settings, ports: [] }), /locked/);
     await assert.rejects(
-        () => androidPreflight({ adb: fakeAdb(), settings: { ...settings, appPackage: 'com.other' }, ports: [] }),
+        () => androidPreflight({ adb: fakeAdb(), settings: { ...settings, appPackage: 'com.other' }, ports: [], wait: async () => {} }),
         /not installed|foreground/,
     );
+});
+
+test('preflight: an app that is not in the foreground is opened from its launcher icon', async () => {
+    const settings = { processUdid: '', envUdid: '', appPackage: 'com.app.test', startActivity: '' };
+    const base = fakeAdb();
+    let launched = false;
+    const adb = (args) => {
+        const cmd = args.join(' ');
+        if (cmd.includes('monkey -p com.app.test')) return ((launched = true), '');
+        if (cmd.includes('dumpsys activity') && !launched)
+            return '  topResumedActivity=ActivityRecord{1 u0 com.android.launcher/.Home t1}\n';
+        return base(args);
+    };
+    const facts = await androidPreflight({ adb, settings, ports: [], wait: async () => {} });
+    assert.equal(launched, true);
+    assert.ok(facts.lines.some((l) => /opened by the preflight/.test(l)));
 });
 
 test('lock: held lock and stale lock both exit 7 and are never deleted', () => {
